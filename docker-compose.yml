@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shopassist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shopassist_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-shopassist}
+    volumes:
+      - shopassist_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shopassist} -d ${POSTGRES_DB:-shopassist}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  shopassist_pgdata:
