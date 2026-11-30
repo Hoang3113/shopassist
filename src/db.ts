@@ -4,7 +4,7 @@ import { config } from "./config.ts";
 
 export const pool = new Pool({
   connectionString: config.databaseUrl,
-  connectionTimeoutMillis: 3000,
+  connectionTimeoutMillis: 10000,
 });
 
 pool.on("error", (err: Error) => {
