@@ -223,6 +223,7 @@ Cố tình làm hỏng code, chạy `npm test`, đếm test fail, hoàn tác b�
 | BUG-002 | `POST /faqs` không body trả message tiếng Anh của thư viện | Thấp | Mở |
 | FINDING-003 | FAQ trùng `question` được chấp nhận (không có UNIQUE) | Chưa phân loại | Cần quyết định |
 | FINDING-004 | Header `X-Powered-By: Express` lộ công nghệ | Thấp | Sửa ở ngày 13 (`app.disable("x-powered-by")`) |
+| FINDING-005 | Lỗi timeout kết nối pg ở `POST /search` trả 500 thay vì 503 (`errors.ts` không nhận ra) | Trung bình | Chấp nhận tạm (quyết định 30/11), chưa sửa `errors.ts` |
 
 ### Bug report: BUG-002
 
@@ -234,6 +235,18 @@ Cố tình làm hỏng code, chạy `npm test`, đếm test fail, hoàn tác b�
 - **Actual:** 400, `details[0].message` = `"Invalid input: expected object, received undefined"`
 - **Severity / Priority:** Thấp / Thấp
 - **Evidence:** output `curl.exe` ngày 28/11/2026 lúc 21:21
+
+### Finding report: FINDING-005
+
+- **Title:** Lỗi timeout kết nối `pg` ở `POST /search` trả 500 thay vì 503
+- **Environment:** Node v26.13.1, Express 5.3, `pg`/`pg-pool` (`connectionTimeoutMillis: 3000` trong `src/db.ts`), `src/errors.ts` chưa sửa
+- **Preconditions:** server dựng bằng `createApp()`; DB nhận kết nối TCP nhưng không trả lời (chế độ `timeout`), hoặc port đóng (chế độ đối chứng `refused`)
+- **Steps:** script thí nghiệm `finding005.ts` (thư mục scratch, không nằm trong repo): (1) `timeout`: `net.createServer(() => {})` trên `127.0.0.1` port ngẫu nhiên, trỏ `DATABASE_URL` vào đó, `POST /search` `{"query":"đổi trả"}`; (2) `refused`: `DATABASE_URL=postgresql://u:p@127.0.0.1:1/x`, cùng request
+- **Expected:** cả hai trả 503 `SERVICE_UNAVAILABLE`, message `"Cơ sở dữ liệu hiện không khả dụng"`
+- **Actual:** `timeout` trả 500 `INTERNAL_SERVER_ERROR` (`"Đã xảy ra lỗi hệ thống"`); log server: `Error: Connection terminated due to connection timeout` với `[cause]: Error: Connection terminated unexpectedly`. `isDbUnavailableError` chỉ so message ngoài cùng (`"timeout expired"`, `"Connection terminated unexpectedly"`), không xét `err.cause`, nên rơi xuống nhánh 500. `refused` trả 503 đúng (`code: 'ECONNREFUSED'`).
+- **Severity / Priority:** Trung bình / Thấp (chấp nhận tạm theo quyết định 30/11/2026)
+- **Evidence:** output thí nghiệm ngày 30/11/2026: `MODE=timeout STATUS=500 BODY={"error":{"code":"INTERNAL_SERVER_ERROR","message":"Đã xảy ra lỗi hệ thống"}}` và `MODE=refused STATUS=503 BODY={"error":{"code":"SERVICE_UNAVAILABLE","message":"Cơ sở dữ liệu hiện không khả dụng"}}`
+- **Ghi chú:** xác nhận rủi ro #5 ở mục 7. Hướng sửa (chưa làm): xét thêm `err.cause` hoặc message `"connection timeout"`; khi sửa thì thêm regression test.    
 
 ## 9. Hạn chế đã biết (đưa vào README khi có; hiện dự án chưa có file README)
 
@@ -256,4 +269,4 @@ Cố tình làm hỏng code, chạy `npm test`, đếm test fail, hoàn tác b�
 - Chạy `"".split(" ")` và dán output (kỳ vọng `[""]`, lý do `tokenize` cần nhánh trả `[]` khi chuỗi rỗng).
 - Mutation xoá `toLowerCase()`: chạy lại và đếm số case fail.
 - Chạy `console.log(1 - 3/10)` và so sánh số nguyên; câu hỏi `EPS = 0.1` (còn bắt được mutation không?).
-- Còn mở: BUG-001 (xác minh), BUG-002, FINDING-003, FINDING-004, TC_014, TC_015, TC_016, TC_019, TC_020.
+- Còn mở: BUG-001 (xác minh), BUG-002, FINDING-003, FINDING-004, FINDING-005, TC_014, TC_015, TC_016, TC_019, TC_020.
